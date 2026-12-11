@@ -124,6 +124,9 @@ Local terminals need none of this: Tsugite reads the folder from the system.
 
 Click **+** next to **SSH connections** to add a server that is not on your tailnet.
 
+Hover over a saved connection, or click it, to show its buttons: run, edit, and **…**,
+which holds **Delete**. Tsugite asks before deleting, and Enter or Esc keeps the connection.
+
 ## Building from source
 
 Node.js 22+, Yarn 1 and, on Linux, `libfontconfig-dev libsecret-1-dev`:
@@ -217,6 +220,8 @@ SSH の接続先で場所に追従するには、接続先のシェルがコマ�
 このコンピューターのターミナルでは、この設定は要りません。場所は OS から読み取ります。
 
 **SSH 接続**：**SSH 接続** の見出しの **＋** から、Tailnet にないサーバーを追加します。
+
+保存した接続にマウスを乗せるか、クリックすると、ボタンが出ます。実行、編集、**…**（中に **削除**）の3つです。削除する前に確認があり、Enter か Esc では消えません。
 
 ### 商標について
 

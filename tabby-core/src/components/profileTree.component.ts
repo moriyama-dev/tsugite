@@ -53,6 +53,8 @@ export class ProfileTreeComponent extends BaseComponent {
     private sectionCollapsed: Record<string, boolean> = ProfileTreeComponent.loadSectionCollapsed()
     /** Section key under the machine being dragged, or "tailscale" for the header */
     dropTarget: string | null = null
+    /** Row clicked last ("profile:<id>" or "machine:<name>"); its buttons stay shown without hovering */
+    selectedItem: string | null = null
 
 
     connectionsCollapsed = window.localStorage.connectionsCollapsed === 'true'
@@ -158,7 +160,7 @@ export class ProfileTreeComponent extends BaseComponent {
         return result
     }
 
-    private async editProfile (profile: PartialProfile<Profile>): Promise<void> {
+    async editProfile (profile: PartialProfile<Profile>): Promise<void> {
         const result = await this.showProfileEditModal(profile)
         if (!result) { return }
 
@@ -242,6 +244,36 @@ export class ProfileTreeComponent extends BaseComponent {
         return this.editProfileGroup(group)
     }
 
+    canEditProfile (profile: PartialProfile<Profile>): boolean {
+        return !(profile.isBuiltin ?? profile.isTemplate)
+    }
+
+    selectItem (key: string): void {
+        this.selectedItem = key
+    }
+
+    /** Clicking anywhere but a row hides the buttons of the selected one */
+    @HostListener('document:mousedown', ['$event'])
+    onDocumentMouseDown (event: MouseEvent): void {
+        if (!(event.target as HTMLElement | null)?.closest('.tree-item')) {
+            this.selectedItem = null
+        }
+    }
+
+    /** Delete sits behind the "…" button, so it is never one click away */
+    profileMoreMenu (profile: PartialProfile<Profile>, event: MouseEvent): void {
+        event.preventDefault()
+        event.stopPropagation()
+        this.selectItem(`profile:${profile.id}`)
+        this.platform.popupContextMenu([
+            {
+                type: 'normal',
+                label: this.translate.instant('Delete…'),
+                click: () => this.deleteProfile(profile),
+            },
+        ], event)
+    }
+
     async profileContextMenu (profile: PartialProfile<Profile>, event: MouseEvent): Promise<void> {
         event.preventDefault()
 
@@ -255,13 +287,13 @@ export class ProfileTreeComponent extends BaseComponent {
                 type: 'normal',
                 label: this.translate.instant('Edit profile'),
                 click: () => this.editProfile(profile),
-                enabled: !(profile.isBuiltin ?? profile.isTemplate),
+                enabled: this.canEditProfile(profile),
             },
             {
                 type: 'normal',
                 label: this.translate.instant('Delete'),
                 click: () => this.deleteProfile(profile),
-                enabled: !(profile.isBuiltin ?? profile.isTemplate),
+                enabled: this.canEditProfile(profile),
             },
         ])
     }
@@ -271,16 +303,19 @@ export class ProfileTreeComponent extends BaseComponent {
             {
                 type: 'warning',
                 message: this.translate.instant('Delete "{name}"?', profile),
+                detail: this.translate.instant('This removes the saved settings from Tsugite. Nothing on the server or on this computer is changed. This cannot be undone.'),
                 buttons: [
                     this.translate.instant('Delete'),
-                    this.translate.instant('Keep'),
+                    this.translate.instant('Cancel'),
                 ],
+                // Enter and Esc both keep the profile
                 defaultId: 1,
                 cancelId: 1,
             },
         )).response === 0) {
             await this.profilesService.deleteProfile(profile)
             await this.config.save()
+            this.selectedItem = null
         }
     }
 

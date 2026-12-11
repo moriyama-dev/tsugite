@@ -84,6 +84,8 @@
                                     draggable='true',
                                     (dragstart)='onMachineDragStart(machine, $event)',
                                     (dragend)='dropTarget = null',
+                                    (click)='selectItem("machine:" + machine.name)',
+                                    [class.selected]='selectedItem === "machine:" + machine.name',
                                     (dblclick)='openMachineTerminal(machine)',
                                     (contextmenu)='machineContextMenu(machine, $event)',
                                     [style.paddingLeft.px]='40',
@@ -130,6 +132,8 @@
                             ) Add an SSH connection
                             ng-container(*ngFor='let profile of group.profiles')
                                 a.tree-item(
+                                    (click)='selectItem("profile:" + profile.id)',
+                                    [class.selected]='selectedItem === "profile:" + profile.id',
                                     (dblclick)='launchProfile(profile)',
                                     [style.paddingLeft.px]='(depth + 1) * 20',
                                     (contextmenu)='profileContextMenu(profile, $event)',
@@ -139,9 +143,15 @@
                                         profile-icon.ms-1([icon]='profile.icon', [color]='profile.color')
                                     span.ms-2.no-wrap {{ profile.name }}
 
+                                    //- The same items as the right-click menu; Delete only behind "…"
                                     .actions
-                                        .action((click)='launchProfile(profile)', [title]='"Open terminal"|translate')
+                                        .action((click)='launchProfile(profile)', [title]='"Run"|translate')
                                             .fa.fa-fw.fas.fa-play
+                                        ng-container(*ngIf='canEditProfile(profile)')
+                                            .action.action-edit((click)='editProfile(profile)', [title]='"Edit profile"|translate')
+                                                .fa.fa-fw.fas.fa-pen
+                                            .action.action-more((click)='profileMoreMenu(profile, $event)', [title]='"More actions"|translate')
+                                                .fa.fa-fw.fas.fa-ellipsis
 
                             ng-container(*ngFor='let child of group.children')
                                 ng-container(*ngTemplateOutlet='recursiveGroup; context: {$implicit: child, depth: depth + 1}')

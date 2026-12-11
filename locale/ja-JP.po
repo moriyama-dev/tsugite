@@ -2895,3 +2895,15 @@ msgstr "エクスプローラーを今いる場所に追従させる"
 #: Tsugite
 msgid "On connecting, adds one line to ~/.bashrc or ~/.zshrc on the server (fish: a file in conf.d) so the shell reports its folder after each command. Turning this off does not remove what was added."
 msgstr "接続するときに、サーバーの ~/.bashrc か ~/.zshrc に1行を足します（fish は conf.d にファイルを置きます）。シェルがコマンドのたびに今いる場所を知らせるようになります。オフにしても、足したものは消えません。"
+
+#: Tsugite
+msgid "More actions"
+msgstr "その他の操作"
+
+#: Tsugite
+msgid "Delete…"
+msgstr "削除…"
+
+#: Tsugite
+msgid "This removes the saved settings from Tsugite. Nothing on the server or on this computer is changed. This cannot be undone."
+msgstr "Tsugite に保存した設定を消します。接続先のサーバーやこのパソコンには何もしません。元に戻すことはできません。"

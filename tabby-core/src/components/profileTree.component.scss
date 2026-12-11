@@ -152,7 +152,8 @@ input {
         position: relative;
         display: flex;
         align-items: center;
-        &:hover {
+        // Hovering shows the buttons; clicking keeps them shown (also for touchpads and touch screens)
+        &:hover, &.selected {
             background-color: var(--theme-secondary);
             .actions {
                 display: flex;
