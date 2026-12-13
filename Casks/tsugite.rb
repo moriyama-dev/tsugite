@@ -4,9 +4,9 @@
 cask "tsugite" do
   arch arm: "arm64", intel: "x86_64"
 
-  version "0.4.1"
-  sha256 arm:   "25e361289a3febf095337d71792a79e9dfcbe4b7570d24965c04c9fc96013fdd",
-         intel: "f7866f6437f80cd22eaeaa81e9446abc1e3510b96222065102696d249d9c4ff0"
+  version "0.4.2"
+  sha256 arm:   "67e0537bd2e61e225cdac1a3d4649058f4a7daee6afe39a3ef7ae04b5a17a61d",
+         intel: "6d38cc75d0f4e8f2312900fb717f1d097f53053ce56f946c9ff64e1e97768216"
 
   url "https://github.com/moriyama-dev/tsugite/releases/download/#{version}/tsugite-#{version}-macos-#{arch}.dmg"
   name "Tsugite"
