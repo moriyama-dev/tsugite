@@ -170,14 +170,20 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     async initializeSession (): Promise<void> {
         await super.initializeSession()
+        // Only a reused connection is worth retrying without: a new one would fail the same way
+        // again, asking for passwords and printing the same messages twice
+        const reusing = this.profile.options.reuseSession && !!await this.sshMultiplexer.getSession(this.profile)
         try {
             await this.initializeSessionMaybeMultiplex(true)
-        } catch {
+        } catch (e) {
             try {
+                if (!reusing) {
+                    throw e
+                }
                 await this.initializeSessionMaybeMultiplex(false)
-            } catch (e) {
-                console.error('SSH session initialization failed', e)
-                this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+            } catch (e2) {
+                console.error('SSH session initialization failed', e2)
+                this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e2.message) + '\r\n')
                 return
             }
         }
