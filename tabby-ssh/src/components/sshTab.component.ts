@@ -3,7 +3,7 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
 import { Component, Injector } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { ExplorerFileSystem, GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken } from 'tabby-core'
+import { ExplorerFileSystem, FullyDefined, GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
@@ -170,16 +170,29 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
 
     async initializeSession (): Promise<void> {
         await super.initializeSession()
+        // Only a reused connection is worth retrying without: a new one would fail the same way
+        // again, asking for passwords and printing the same messages twice
+        const reusing = this.profile.options.reuseSession && !!await this.sshMultiplexer.getSession(this.profile)
         try {
             await this.initializeSessionMaybeMultiplex(true)
-        } catch {
+        } catch (e) {
             try {
+                if (!reusing) {
+                    throw e
+                }
                 await this.initializeSessionMaybeMultiplex(false)
-            } catch (e) {
-                console.error('SSH session initialization failed', e)
-                this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
+            } catch (e2) {
+                console.error('SSH session initialization failed', e2)
+                this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e2.message) + '\r\n')
                 return
             }
+        }
+    }
+
+    /** A duplicated or restored tab starts in the folder the old one was in (see getRecoveryToken) */
+    protected keepTabOptions (latest: FullyDefined<SSHProfile>, current: FullyDefined<SSHProfile>): void {
+        if (latest.options.rememberCwd && current.options.cwd) {
+            latest.options.cwd = current.options.cwd
         }
     }
 

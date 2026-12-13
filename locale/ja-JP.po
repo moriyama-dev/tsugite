@@ -2907,3 +2907,75 @@ msgstr "削除…"
 #: Tsugite
 msgid "This removes the saved settings from Tsugite. Nothing on the server or on this computer is changed. This cannot be undone."
 msgstr "Tsugite に保存した設定を消します。接続先のサーバーやこのパソコンには何もしません。元に戻すことはできません。"
+
+#: Tsugite
+msgid "The server accepts: {methods}"
+msgstr "サーバーが受け付ける認証方式: {methods}"
+
+#: Tsugite
+msgid "The server did not say which authentication methods it accepts"
+msgstr "サーバーは、受け付ける認証方式を知らせてきませんでした"
+
+#: Tsugite
+msgid "private key {name}"
+msgstr "秘密鍵 {name}"
+
+#: Tsugite
+msgid "SSH agent, key {name}"
+msgstr "SSH エージェントの鍵 {name}"
+
+#: Tsugite
+msgid "SSH agent, all keys"
+msgstr "SSH エージェントのすべての鍵"
+
+#: Tsugite
+msgid "saved password"
+msgstr "保存したパスワード"
+
+#: Tsugite
+msgid "password"
+msgstr "パスワード"
+
+#: Tsugite
+msgid "keyboard-interactive"
+msgstr "キーボードインタラクティブ認証"
+
+#: Tsugite
+msgid "Tried: {what} ({method}), not accepted"
+msgstr "試したもの: {what}（{method}）。受け付けられませんでした"
+
+#: Tsugite
+msgid "Tried: {what}, not accepted"
+msgstr "試したもの: {what}。受け付けられませんでした"
+
+#: Tsugite
+msgid "Nothing was tried. {why}"
+msgstr "何も試していません。{why}"
+
+#: Tsugite
+msgid "No private key is set in this profile, and none was found in ~/.ssh (id_*)."
+msgstr "このプロファイルに秘密鍵が設定されておらず、~/.ssh にも見つかりませんでした（探すのは id_* だけです）。"
+
+#: Tsugite
+msgid "None of the private keys could be used (see the warnings above)."
+msgstr "使える秘密鍵がありませんでした（上の警告を見てください）。"
+
+#: Tsugite
+msgid "The SSH agent is not available (see the warning above)."
+msgstr "SSH エージェントを使えません（上の警告を見てください）。"
+
+#: Tsugite
+msgid "None of the methods in this profile is one the server accepts."
+msgstr "このプロファイルの認証方式は、どれもサーバーが受け付けないものです。"
+
+#: Tsugite
+msgid "The password prompt was closed without an answer."
+msgstr "パスワードを入力しないまま、入力欄が閉じられました。"
+
+#: Tsugite
+msgid "This profile uses {configured} authentication, but the server accepts only {methods}."
+msgstr "このプロファイルの認証方式は {configured} ですが、サーバーが受け付けるのは {methods} だけです。"
+
+#: Tsugite
+msgid "The server closed the connection during authentication."
+msgstr "認証の途中で、サーバーが接続を切りました。"

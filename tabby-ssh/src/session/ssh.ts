@@ -19,7 +19,7 @@ import { X11Socket } from './x11'
 import { supportedAlgorithms } from '../algorithms'
 import { requestShellPTY, SSHShellChannelOptions } from './shellChannel'
 import * as russh from 'russh'
-import { selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
+import { AuthAttempt, ConfiguredAuth, describeAuthFailure, selectNextAuthMethod, updateAuthPlanAfterFailure } from './authMethodSelection'
 
 const WINDOWS_OPENSSH_AGENT_PIPE = '\\\\.\\pipe\\openssh-ssh-agent'
 
@@ -130,6 +130,13 @@ export class SSHSession {
     private privateKeyImporters: AutoPrivateKeyLocator[]
     private previouslyDisconnected = false
 
+    /** What happened during the last authentication, to explain a failure */
+    private authServerMethods: string[] = []
+    private authAttempts: AuthAttempt[] = []
+    private authPromptCancelled = false
+    private authUnusableKeys = 0
+    private authAgentAvailable = false
+
     constructor (
         private injector: Injector,
         public profile: SSHProfile,
@@ -163,8 +170,10 @@ export class SSHSession {
 
     async init (): Promise<void> {
         this.allAuthMethods = [{ type: 'none' }]
+        this.authAgentAvailable = false
         if (!this.profile.options.auth || this.profile.options.auth === 'agent') {
             const spec = await this.getAgentConnectionSpec()
+            this.authAgentAvailable = !!spec
             if (!spec) {
                 // getAgentConnectionSpec() already emitted a detailed reason.
             } else {
@@ -487,6 +496,7 @@ export class SSHSession {
         if (authenticatedClient) {
             this.ssh = authenticatedClient
         } else {
+            this.emitAuthFailureReport()
             this.ssh.disconnect()
             this.passwordStorage.deletePassword(this.profile, this.authUsername ?? undefined)
             // eslint-disable-next-line @typescript-eslint/no-base-to-string
@@ -653,9 +663,73 @@ export class SSHSession {
         }
     }
 
+    /** Says what the server accepts and what was tried, so a rejection can be acted on */
+    private emitAuthFailureReport (): void {
+        const keysFound = this.allAuthMethods.filter(m => m.type === 'publickey').length
+        const report = describeAuthFailure({
+            configuredAuth: (this.profile.options.auth ?? null) as ConfiguredAuth,
+            serverMethods: this.authServerMethods,
+            attempts: this.authAttempts,
+            privateKeysInProfile: this.profile.options.privateKeys.length,
+            privateKeysFound: keysFound,
+            privateKeysLoaded: keysFound - this.authUnusableKeys,
+            agentAvailable: this.authAgentAvailable,
+            promptCancelled: this.authPromptCancelled,
+            serverDisconnected: this.previouslyDisconnected,
+        })
+        const mark = colors.bgYellow.yellow.black(' ! ') + ' '
+        const methods = (list: string[]) => list.join(', ')
+
+        if (report.serverMethods.length) {
+            this.emitServiceMessage(mark + this.translate.instant(_('The server accepts: {methods}'), { methods: methods(report.serverMethods) }))
+        } else {
+            this.emitServiceMessage(mark + this.translate.instant(_('The server did not say which authentication methods it accepts')))
+        }
+
+        for (const attempt of report.attempts) {
+            const detail = attempt.detail?.replace(/^file:\/\//, '')
+            const what = {
+                'private-key': this.translate.instant(_('private key {name}'), { name: detail }),
+                agent: detail ? this.translate.instant(_('SSH agent, key {name}'), { name: detail }) : this.translate.instant(_('SSH agent, all keys')),
+                'saved-password': this.translate.instant(_('saved password')),
+                password: this.translate.instant(_('password')),
+                'keyboard-interactive': this.translate.instant(_('keyboard-interactive')),
+            }[attempt.kind]
+            this.emitServiceMessage(mark + (what === attempt.method
+                ? this.translate.instant(_('Tried: {what}, not accepted'), { what })
+                : this.translate.instant(_('Tried: {what} ({method}), not accepted'), { what, method: attempt.method })))
+        }
+
+        if (report.nothingTried) {
+            const why = {
+                'no-private-key': _('No private key is set in this profile, and none was found in ~/.ssh (id_*).'),
+                'private-keys-unreadable': _('None of the private keys could be used (see the warnings above).'),
+                'no-agent': _('The SSH agent is not available (see the warning above).'),
+                'no-matching-method': _('None of the methods in this profile is one the server accepts.'),
+                'prompt-cancelled': _('The password prompt was closed without an answer.'),
+            }[report.nothingTried]
+            this.emitServiceMessage(mark + this.translate.instant(_('Nothing was tried. {why}'), { why: this.translate.instant(why) }))
+        }
+
+        if (report.mismatch) {
+            this.emitServiceMessage(mark + this.translate.instant(_('This profile uses {configured} authentication, but the server accepts only {methods}.'), {
+                configured: report.mismatch.configured,
+                methods: methods(report.mismatch.serverMethods),
+            }))
+        }
+
+        if (report.serverDisconnected) {
+            this.emitServiceMessage(mark + this.translate.instant(_('The server closed the connection during authentication.')))
+        }
+    }
+
     // eslint-disable-next-line max-statements
     private async _handleAuth (): Promise<russh.AuthenticatedSSHClient|null> {
         this.activePrivateKey = null
+        this.authServerMethods = []
+        this.authAttempts = []
+        this.authPromptCancelled = false
+        this.authUnusableKeys = 0
 
         if (!(this.ssh instanceof russh.SSHClient)) {
             throw new Error('Wrong state for auth handling')
@@ -672,6 +746,7 @@ export class SSHSession {
 
         let remainingMethods = [...this.allAuthMethods]
         let methodsLeft = noneResult.remainingMethods
+        this.authServerMethods = [...noneResult.remainingMethods]
 
         const updateAuthPlan = (failure: russh.AuthFailure) => {
             const plan = updateAuthPlanAfterFailure(
@@ -697,6 +772,7 @@ export class SSHSession {
 
             if (method.type === 'saved-password') {
                 this.emitServiceMessage(this.translate.instant('Using saved password'))
+                this.authAttempts.push({ method: 'password', kind: 'saved-password' })
                 const result = await this.ssh.authenticateWithPassword(this.authUsername, method.password)
                 if (result instanceof russh.AuthenticatedSSHClient) {
                     return result
@@ -719,15 +795,18 @@ export class SSHSession {
                         if (promptResult.remember) {
                             this.savedPassword = promptResult.value
                         }
+                        this.authAttempts.push({ method: 'password', kind: 'password' })
                         const result = await this.ssh.authenticateWithPassword(this.authUsername, promptResult.value)
                         if (result instanceof russh.AuthenticatedSSHClient) {
                             return result
                         }
                         updateAuthPlan(result)
                     } else {
+                        this.authPromptCancelled = true
                         continue
                     }
                 } catch {
+                    this.authPromptCancelled = true
                     continue
                 }
             }
@@ -735,6 +814,7 @@ export class SSHSession {
                 try {
                     const key = await this.loadPrivateKey(method.name, method.contents)
                     this.emitServiceMessage(`Trying private key: ${method.name}`)
+                    this.authAttempts.push({ method: 'publickey', kind: 'private-key', detail: method.name })
                     const result = await this.ssh.authenticateWithKeyPair(this.authUsername, key, null)
                     if (result instanceof russh.AuthenticatedSSHClient) {
                         return result
@@ -742,10 +822,14 @@ export class SSHSession {
                     updateAuthPlan(result)
                 } catch (e) {
                     this.emitServiceMessage(colors.bgYellow.yellow.black(' ! ') + ` Failed to load private key ${method.name}: ${e}`)
+                    if (!this.authAttempts.some(a => a.kind === 'private-key' && a.detail === method.name)) {
+                        this.authUnusableKeys++
+                    }
                     continue
                 }
             }
             if (method.type === 'keyboard-interactive') {
+                this.authAttempts.push({ method: 'keyboard-interactive', kind: 'keyboard-interactive' })
                 let state: russh.AuthenticatedSSHClient|russh.KeyboardInteractiveAuthenticationState = await this.ssh.startKeyboardInteractiveAuthentication(this.authUsername)
 
                 while (true) {
@@ -782,6 +866,7 @@ export class SSHSession {
                             // eslint-disable-next-line @typescript-eslint/await-thenable
                             responses = await prompt.promise
                         } catch {
+                            this.authPromptCancelled = true
                             break // this loop
                         }
                     }
@@ -794,6 +879,7 @@ export class SSHSession {
                 }
             }
             if (method.type === 'agent') {
+                this.authAttempts.push({ method: 'publickey', kind: 'agent', detail: method.publicKey?.fingerprint() })
                 try {
                     const result = method.publicKey ? await this.ssh.authenticateWithAgentIdentity(this.authUsername, method, method.publicKey) : await this.ssh.authenticateWithAgent(this.authUsername, method)
                     if (result instanceof russh.AuthenticatedSSHClient) {
