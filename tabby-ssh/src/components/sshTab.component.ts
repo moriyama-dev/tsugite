@@ -3,7 +3,7 @@ import { marker as _ } from '@biesbjerg/ngx-translate-extract-marker'
 import colors from 'ansi-colors'
 import { Component, Injector } from '@angular/core'
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap'
-import { ExplorerFileSystem, GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken } from 'tabby-core'
+import { ExplorerFileSystem, FullyDefined, GetRecoveryTokenOptions, Platform, ProfilesService, RecoveryToken } from 'tabby-core'
 import { BaseTerminalTabComponent, ConnectableTerminalTabComponent } from 'tabby-terminal'
 import { SSHService } from '../services/ssh.service'
 import { KeyboardInteractivePrompt, SSHSession } from '../session/ssh'
@@ -180,6 +180,13 @@ export class SSHTabComponent extends ConnectableTerminalTabComponent<SSHProfile>
                 this.write(colors.black.bgRed(' X ') + ' ' + colors.red(e.message) + '\r\n')
                 return
             }
+        }
+    }
+
+    /** A duplicated or restored tab starts in the folder the old one was in (see getRecoveryToken) */
+    protected keepTabOptions (latest: FullyDefined<SSHProfile>, current: FullyDefined<SSHProfile>): void {
+        if (latest.options.rememberCwd && current.options.cwd) {
+            latest.options.cwd = current.options.cwd
         }
     }
 

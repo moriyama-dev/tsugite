@@ -6,7 +6,7 @@ import { first } from 'rxjs'
 
 import { ConnectableTerminalProfile } from './interfaces'
 import { BaseTerminalTabComponent } from './baseTerminalTab.component'
-import { GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-core'
+import { FullyDefined, GetRecoveryTokenOptions, ProfilesService, RecoveryToken } from 'tabby-core'
 
 
 /**
@@ -59,7 +59,27 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     async initializeSession (): Promise<void> {
         this.reconnectOffered = false
         this.isDisconnectedByHand = false
+        this.useLatestProfile()
     }
+
+    /**
+    * Connect with the profile as it is saved now, not the copy the tab was opened with.
+    * That copy goes stale when the user edits the profile, and reconnecting, duplicating
+    * or splitting the tab would otherwise reach the old host with the old keys.
+    */
+    protected useLatestProfile (): void {
+        const latest = this.injector.get(ProfilesService).getLatestProfile(this.profile)
+        if (latest !== this.profile) {
+            this.keepTabOptions(latest, this.profile)
+        }
+        this.profile = latest
+    }
+
+    /**
+    * Copy what belongs to this tab rather than to the saved profile from the old copy to the new one
+    */
+    // eslint-disable-next-line @typescript-eslint/no-empty-function
+    protected keepTabOptions (_latest: FullyDefined<P>, _current: FullyDefined<P>): void { }
 
     /**
     * Method called when session is destroyed. Handle the tab behavior on session end for connectable tab
@@ -119,7 +139,6 @@ export abstract class ConnectableTerminalTabComponent<P extends ConnectableTermi
     async reconnect (): Promise<void> {
         this.session?.destroy()
         this.frontend?.resetTerminalModes()
-        this.profile = this.injector.get(ProfilesService).refreshConfigProxyForProfile(this.profile)
         await this.initializeSession()
         this.clearServiceMessagesOnConnect()
         this.session?.releaseInitialDataBuffer()

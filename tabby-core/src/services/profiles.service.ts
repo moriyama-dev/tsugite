@@ -84,6 +84,20 @@ export class ProfilesService {
     }
 
     /**
+    * The profile as it is saved now. A tab keeps the copy it was opened with, which goes
+    * stale once the user edits the profile; reconnecting or duplicating the tab with it would
+    * still use the old host and authentication. Profiles that are not saved in the config
+    * (built-in ones, Tailscale machines, quick connect) only have their defaults refreshed.
+    */
+    getLatestProfile <T extends Profile> (profile: FullyDefined<T>): FullyDefined<T> {
+        const saved = profile.id ? (this.config.store.profiles ?? []).find(p => p.id === profile.id) : undefined
+        if (!saved || saved.type !== profile.type) {
+            return this.refreshConfigProxyForProfile(profile)
+        }
+        return this.getConfigProxyForProfile<T>(deepClone(saved) as PartialProfile<T>)
+    }
+
+    /**
     * Return an Array of Profiles
     * arg: includeBuiltin (default: true) -> include BuiltinProfiles
     * arg: clone (default: false) -> return deepclone Array
